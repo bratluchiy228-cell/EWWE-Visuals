@@ -1,3 +1,4 @@
+
 name: EWWE Visuals Build
 
 on:
@@ -13,7 +14,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Java 21
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -25,7 +26,7 @@ jobs:
           gradle-version: 8.10.2
 
       - name: Build application
-        run: gradle clean jar
+        run: gradle clean installDist
 
       - name: Package Windows application
         shell: pwsh
@@ -33,9 +34,10 @@ jobs:
           jpackage `
             --type app-image `
             --name EWWE-Visuals `
-            --input build/libs `
+            --input build/install/EWWE-Visuals/lib `
             --main-jar EWWE-Visuals-1.0.0.jar `
             --main-class com.ewwe.visuals.Main `
+            --java-options "--module-path=$APPDIR --add-modules=javafx.controls,javafx.fxml" `
             --dest build/package
 
       - name: Upload Windows application
