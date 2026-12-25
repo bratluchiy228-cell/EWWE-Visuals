@@ -22,7 +22,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.10.2
+          gradle-version: 8.11
 
       - name: Build application and Fabric mod
         run: gradle clean :visuals-core:build installDist
