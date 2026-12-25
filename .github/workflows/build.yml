@@ -24,8 +24,8 @@ jobs:
         with:
           gradle-version: 8.10.2
 
-      - name: Build application
-        run: gradle clean installDist
+      - name: Build application and Fabric mod
+        run: gradle clean :visuals-core:build installDist
 
       - name: Package Windows application
         shell: pwsh
@@ -47,3 +47,8 @@ jobs:
           name: EWWE-Visuals-Windows
           path: build/package/EWWE-Visuals/
 
+      - name: Upload EWWE Visuals Fabric Mod
+        uses: actions/upload-artifact@v4
+        with:
+          name: EWWE-Visuals-Fabric-1.21.4
+          path: visuals-core/build/libs/*.jar
