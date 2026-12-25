@@ -1,1 +1,3 @@
 rootProject.name = 'EWWE-Visuals'
+
+include 'visuals-core'
