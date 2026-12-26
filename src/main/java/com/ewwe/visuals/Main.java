@@ -14,12 +14,13 @@ import javafx.util.Duration;
 
 import com.google.gson.*;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.prefs.Preferences;
 
 public class Main extends Application {
@@ -35,12 +36,6 @@ public class Main extends Application {
 
     private final Preferences prefs =
         Preferences.userNodeForPackage(Main.class);
-
-    private final HttpClient http = HttpClient.newBuilder()
-        .connectTimeout(java.time.Duration.ofSeconds(25))
-        .followRedirects(HttpClient.Redirect.NORMAL)
-        .version(HttpClient.Version.HTTP_1_1)
-        .build();
 
     private VBox content;
     private String selectedVersion;
@@ -200,7 +195,7 @@ public class Main extends Application {
         profile.getChildren().addAll(profileTitle, player, offline);
         side.getChildren().add(profile);
 
-        Label build = smallLabel("EWWE BUILD 1.4");
+        Label build = smallLabel("EWWE BUILD 1.5");
         build.setPadding(new Insets(12, 5, 0, 5));
         side.getChildren().add(build);
 
@@ -311,7 +306,7 @@ public class Main extends Application {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Label badge = new Label("●  EWWE VISUALS 1.4");
+        Label badge = new Label("●  EWWE VISUALS 1.5");
         badge.setPadding(new Insets(9, 14, 9, 14));
         badge.setStyle(
             "-fx-background-color:#21172F;" +
@@ -429,13 +424,13 @@ public class Main extends Application {
         stats.getChildren().addAll(
             statCard("PROFILE", nickname, "Local player"),
             statCard("VERSION", selectedVersion, "Selected version"),
-            statCard("CLIENT", "EWWE 1.4", "Development build")
+            statCard("CLIENT", "EWWE 1.5", "Development build")
         );
 
         VBox news = card();
         news.getChildren().addAll(
             title("WHAT'S NEW", 17),
-            description("Updated official version catalog connection."),
+            description("Version catalog now uses Windows system curl.exe."),
             description("Automatic game installation and launching are the next development stages.")
         );
 
@@ -475,6 +470,121 @@ public class Main extends Application {
         }
     }
 
+    private List<VersionInfo> downloadCatalog() throws Exception {
+
+        Path outputFile = Files.createTempFile(
+            "ewwe-minecraft-catalog-", ".json"
+        );
+
+        Path errorFile = Files.createTempFile(
+            "ewwe-curl-error-", ".txt"
+        );
+
+        try {
+            ProcessBuilder builder = new ProcessBuilder(
+                "curl.exe",
+                "--fail",
+                "--location",
+                "--silent",
+                "--show-error",
+                "--max-time", "40",
+                "--user-agent", "EWWE-Visuals-Launcher/1.5",
+                "--output", outputFile.toString(),
+                MANIFEST_URL
+            );
+
+            builder.redirectError(errorFile.toFile());
+
+            Process process;
+
+            try {
+                process = builder.start();
+            } catch (IOException e) {
+                throw new Exception(
+                    "Cannot start curl.exe. Make sure Windows curl is installed.",
+                    e
+                );
+            }
+
+            boolean finished = process.waitFor(
+                50, TimeUnit.SECONDS
+            );
+
+            if (!finished) {
+                process.destroyForcibly();
+                throw new Exception(
+                    "Download timed out after 50 seconds."
+                );
+            }
+
+            int exitCode = process.exitValue();
+
+            if (exitCode != 0) {
+                String error = Files.readString(
+                    errorFile, StandardCharsets.UTF_8
+                ).trim();
+
+                if (error.isEmpty()) {
+                    error = "curl.exe exit code: " + exitCode;
+                }
+
+                throw new Exception(error);
+            }
+
+            String body = Files.readString(
+                outputFile, StandardCharsets.UTF_8
+            );
+
+            if (body.isEmpty()) {
+                throw new Exception(
+                    "Mojang returned an empty response."
+                );
+            }
+
+            JsonObject json = JsonParser
+                .parseString(body)
+                .getAsJsonObject();
+
+            JsonArray array =
+                json.getAsJsonArray("versions");
+
+            if (array == null) {
+                throw new Exception(
+                    "The Mojang catalog has no versions array."
+                );
+            }
+
+            List<VersionInfo> result = new ArrayList<>();
+
+            for (JsonElement element : array) {
+
+                JsonObject item = element.getAsJsonObject();
+
+                String id = item.get("id").getAsString();
+                String type = item.get("type").getAsString();
+                String url = item.get("url").getAsString();
+
+                if (type.equals("release")
+                    && inSupportedRange(id)) {
+
+                    result.add(new VersionInfo(id, url));
+                }
+            }
+
+            if (result.isEmpty()) {
+                throw new Exception(
+                    "No supported release versions were found."
+                );
+            }
+
+            return result;
+
+        } finally {
+            Files.deleteIfExists(outputFile);
+            Files.deleteIfExists(errorFile);
+        }
+    }
+
     private void versions() {
 
         VBox panel = card();
@@ -501,7 +611,7 @@ public class Main extends Application {
 
             refresh.setDisable(true);
             save.setDisable(true);
-            status.setText("Downloading official version list...");
+            status.setText("Downloading official version list with curl.exe...");
 
             Task<List<VersionInfo>> task =
                 new Task<List<VersionInfo>>() {
@@ -510,63 +620,7 @@ public class Main extends Application {
                 protected List<VersionInfo> call()
                     throws Exception {
 
-                    HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(MANIFEST_URL))
-                        .timeout(java.time.Duration.ofSeconds(40))
-                        .header(
-                            "User-Agent",
-                            "EWWE-Visuals-Launcher/1.4"
-                        )
-                        .header("Accept", "application/json")
-                        .GET()
-                        .build();
-
-                    HttpResponse<String> response = http.send(
-                        request,
-                        HttpResponse.BodyHandlers.ofString()
-                    );
-
-                    if (response.statusCode() != 200) {
-                        throw new Exception(
-                            "Mojang HTTP error: " +
-                            response.statusCode()
-                        );
-                    }
-
-                    JsonObject json = JsonParser
-                        .parseString(response.body())
-                        .getAsJsonObject();
-
-                    JsonArray array =
-                        json.getAsJsonArray("versions");
-
-                    List<VersionInfo> result =
-                        new ArrayList<>();
-
-                    for (JsonElement element : array) {
-
-                        JsonObject item =
-                            element.getAsJsonObject();
-
-                        String id =
-                            item.get("id").getAsString();
-
-                        String type =
-                            item.get("type").getAsString();
-
-                        String url =
-                            item.get("url").getAsString();
-
-                        if (type.equals("release")
-                            && inSupportedRange(id)) {
-
-                            result.add(
-                                new VersionInfo(id, url)
-                            );
-                        }
-                    }
-
-                    return result;
+                    return downloadCatalog();
                 }
             };
 
@@ -646,7 +700,7 @@ public class Main extends Application {
             save,
             status,
             description(
-                "The catalog is downloaded directly from Mojang. " +
+                "The catalog is downloaded directly from Mojang using Windows curl.exe. " +
                 "Only official release versions are shown."
             )
         );
