@@ -2,16 +2,25 @@ package com.ewwe.visuals;
 
 import javafx.animation.*;
 import javafx.application.Application;
+import javafx.concurrent.Task;
 import javafx.geometry.*;
 import javafx.scene.*;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.effect.DropShadow;
-import javafx.scene.shape.Circle;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 
+import com.google.gson.*;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.prefs.Preferences;
 
 public class Main extends Application {
@@ -25,13 +34,30 @@ public class Main extends Application {
     private final Preferences prefs =
         Preferences.userNodeForPackage(Main.class);
 
+    private final HttpClient http = HttpClient.newBuilder()
+        .connectTimeout(java.time.Duration.of(20, ChronoUnit.SECONDS))
+        .build();
+
     private BorderPane root;
     private VBox content;
     private Label pageTitle;
+
     private String selectedVersion;
     private String nickname;
 
     private Button activeButton;
+
+    private static class VersionInfo {
+        String id;
+        String type;
+        String url;
+
+        VersionInfo(String id, String type, String url) {
+            this.id = id;
+            this.type = type;
+            this.url = url;
+        }
+    }
 
     @Override
     public void start(Stage stage) {
@@ -189,7 +215,7 @@ public class Main extends Application {
 
         side.getChildren().add(profile);
 
-        Label build = smallLabel("EWWE BUILD 1.1");
+        Label build = smallLabel("EWWE BUILD 1.2");
         build.setPadding(new Insets(12, 5, 0, 5));
         side.getChildren().add(build);
 
@@ -301,7 +327,7 @@ public class Main extends Application {
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Label versionBadge = new Label(
-            "●  EWWE VISUALS 1.1"
+            "●  EWWE VISUALS 1.2"
         );
         versionBadge.setPadding(new Insets(9, 14, 9, 14));
         versionBadge.setStyle(
@@ -322,12 +348,15 @@ public class Main extends Application {
             case "HOME":
                 home();
                 break;
+
             case "VERSIONS":
                 versions();
                 break;
+
             case "ACCOUNTS":
                 accounts();
                 break;
+
             case "MODS":
                 information(
                     "MOD MANAGER",
@@ -336,6 +365,7 @@ public class Main extends Application {
                     "Mod installation and management are being developed."
                 );
                 break;
+
             case "VISUALS":
                 information(
                     "VISUAL MODULES",
@@ -344,6 +374,7 @@ public class Main extends Application {
                     "HUD • Crosshair • Particles • Cosmetics • Zoom"
                 );
                 break;
+
             case "SETTINGS":
                 information(
                     "SETTINGS",
@@ -358,6 +389,7 @@ public class Main extends Application {
 
         FadeTransition fade =
             new FadeTransition(Duration.millis(250), content);
+
         fade.setFromValue(0);
         fade.setToValue(1);
         fade.play();
@@ -365,8 +397,9 @@ public class Main extends Application {
 
     private void home() {
 
-        Label welcome = title("WELCOME BACK, " +
-            nickname.toUpperCase(), 31);
+        Label welcome = title(
+            "WELCOME BACK, " + nickname.toUpperCase(), 31
+        );
 
         Label sub = description(
             "Your Minecraft experience starts here."
@@ -383,6 +416,7 @@ public class Main extends Application {
         );
 
         Label tag = new Label("EWWE  /  GAME CLIENT");
+
         tag.setStyle(
             "-fx-text-fill:#C69BFF;" +
             "-fx-font-size:10px;" +
@@ -390,6 +424,7 @@ public class Main extends Application {
         );
 
         Label gameName = title("MINECRAFT", 38);
+
         Label edition = description(
             "JAVA EDITION  •  " + selectedVersion
         );
@@ -398,13 +433,16 @@ public class Main extends Application {
         actions.setAlignment(Pos.CENTER_LEFT);
 
         Button play = primaryButton("▶   PLAY");
+
         play.setOnAction(e -> alert(
-            "Minecraft launch is not connected yet."
+            "Minecraft installation and launch are not connected yet."
         ));
 
         Button versionsButton = new Button("SELECT VERSION");
+
         versionsButton.setPrefHeight(49);
         versionsButton.setPadding(new Insets(0, 22, 0, 22));
+
         versionsButton.setStyle(
             "-fx-background-color:#2B2238;" +
             "-fx-background-radius:13;" +
@@ -412,9 +450,12 @@ public class Main extends Application {
             "-fx-font-weight:bold;" +
             "-fx-cursor:hand;"
         );
+
         versionsButton.setOnAction(e -> showPage("VERSIONS"));
 
-        actions.getChildren().addAll(play, versionsButton);
+        actions.getChildren().addAll(
+            play, versionsButton
+        );
 
         hero.getChildren().addAll(
             tag, gameName, edition, actions
@@ -425,14 +466,15 @@ public class Main extends Application {
         stats.getChildren().addAll(
             statCard("PROFILE", nickname, "Local player"),
             statCard("VERSION", selectedVersion, "Selected version"),
-            statCard("CLIENT", "EWWE 1.1", "Development build")
+            statCard("CLIENT", "EWWE 1.2", "Development build")
         );
 
         VBox news = card();
+
         news.getChildren().addAll(
             title("WHAT'S NEW", 17),
-            description("The EWWE Launcher interface is being upgraded."),
-            description("Version browser, game installation and module manager are in development.")
+            description("Official Minecraft version catalog added."),
+            description("Automatic game installation and launching are the next development stages.")
         );
 
         content.getChildren().addAll(
@@ -441,16 +483,22 @@ public class Main extends Application {
     }
 
     private VBox statCard(
-        String heading, String value, String note
+        String heading,
+        String value,
+        String note
     ) {
         VBox box = card();
+
         box.setPrefWidth(250);
+
         box.getChildren().addAll(
             smallLabel(heading),
             title(value, 20),
             description(note)
         );
+
         HBox.setHgrow(box, Priority.ALWAYS);
+
         return box;
     }
 
@@ -460,36 +508,184 @@ public class Main extends Application {
 
         panel.getChildren().addAll(
             title("GAME VERSIONS", 22),
-            description("Choose the Minecraft version for your profile.")
+            description(
+                "Choose a Minecraft Java release from the official Mojang catalog."
+            )
         );
 
         ComboBox<String> selector = new ComboBox<>();
-        selector.getItems().addAll(
-            "1.10", "1.10.2", "1.11", "1.12",
-            "1.12.2", "1.13", "1.14.4",
-            "1.15.2", "1.16.5", "1.17.1",
-            "1.18.2", "1.19.4", "1.20.1",
-            "1.20.4", "1.21.1", "1.21.4"
-        );
-        selector.setValue(selectedVersion);
-        selector.setMaxWidth(350);
 
-        Button save = primaryButton("SAVE SELECTION");
+        selector.setPromptText("Select Minecraft version");
+        selector.setMaxWidth(350);
+        selector.setPrefHeight(42);
+
+        Label status = description(
+            "Connecting to Mojang..."
+        );
+
+        Button refresh = primaryButton(
+            "REFRESH CATALOG"
+        );
+
+        Button save = primaryButton(
+            "SAVE SELECTION"
+        );
+
+        save.setDisable(true);
+
+        refresh.setOnAction(e -> {
+
+            refresh.setDisable(true);
+            save.setDisable(true);
+
+            status.setText(
+                "Downloading official version list..."
+            );
+
+            Task<List<VersionInfo>> task =
+                new Task<List<VersionInfo>>() {
+
+                @Override
+                protected List<VersionInfo> call()
+                    throws Exception {
+
+                    HttpRequest request = HttpRequest.newBuilder()
+                        .uri(URI.create(
+                            "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
+                        ))
+                        .timeout(java.time.Duration.ofSeconds(30))
+                        .GET()
+                        .build();
+
+                    HttpResponse<String> response = http.send(
+                        request,
+                        HttpResponse.BodyHandlers.ofString()
+                    );
+
+                    if (response.statusCode() != 200) {
+                        throw new Exception(
+                            "Mojang HTTP error: " +
+                            response.statusCode()
+                        );
+                    }
+
+                    JsonObject json = JsonParser
+                        .parseString(response.body())
+                        .getAsJsonObject();
+
+                    JsonArray array =
+                        json.getAsJsonArray("versions");
+
+                    List<VersionInfo> result =
+                        new ArrayList<>();
+
+                    for (JsonElement element : array) {
+
+                        JsonObject item =
+                            element.getAsJsonObject();
+
+                        String id =
+                            item.get("id").getAsString();
+
+                        String type =
+                            item.get("type").getAsString();
+
+                        String url =
+                            item.get("url").getAsString();
+
+                        if (type.equals("release")) {
+                            result.add(
+                                new VersionInfo(id, type, url)
+                            );
+                        }
+                    }
+
+                    return result;
+                }
+            };
+
+            task.setOnSucceeded(event -> {
+
+                List<VersionInfo> versions =
+                    task.getValue();
+
+                selector.getItems().clear();
+
+                for (VersionInfo version : versions) {
+                    selector.getItems().add(version.id);
+                }
+
+                if (selector.getItems().contains(selectedVersion)) {
+                    selector.setValue(selectedVersion);
+                } else if (!selector.getItems().isEmpty()) {
+                    selector.setValue(
+                        selector.getItems().get(0)
+                    );
+                }
+
+                status.setText(
+                    "Loaded " + versions.size() +
+                    " official Minecraft releases."
+                );
+
+                refresh.setDisable(false);
+                save.setDisable(false);
+            });
+
+            task.setOnFailed(event -> {
+
+                Throwable error = task.getException();
+
+                status.setText(
+                    "Catalog error: " +
+                    (error == null
+                        ? "Unknown error"
+                        : error.getMessage())
+                );
+
+                refresh.setDisable(false);
+                save.setDisable(true);
+            });
+
+            Thread thread = new Thread(task);
+            thread.setDaemon(true);
+            thread.start();
+        });
 
         save.setOnAction(e -> {
+
+            if (selector.getValue() == null) {
+                alert("Select a Minecraft version first.");
+                return;
+            }
+
             selectedVersion = selector.getValue();
+
             prefs.put("version", selectedVersion);
-            alert("Selected version saved: " + selectedVersion);
+
+            alert(
+                "Selected version saved: " +
+                selectedVersion
+            );
+
+            showPage("HOME");
         });
 
         panel.getChildren().addAll(
-            smallLabel("SELECT VERSION"),
+            smallLabel("OFFICIAL RELEASES"),
             selector,
+            refresh,
             save,
-            description("Full online version catalog and automatic installation are coming next.")
+            status,
+            description(
+                "The catalog is downloaded directly from Mojang. " +
+                "Only official release versions are shown."
+            )
         );
 
         content.getChildren().add(panel);
+
+        refresh.fire();
     }
 
     private void accounts() {
@@ -498,13 +694,21 @@ public class Main extends Application {
 
         panel.getChildren().addAll(
             title("PLAYER PROFILE", 22),
-            description("Your local Minecraft player profile.")
+            description(
+                "Your local Minecraft player profile."
+            )
         );
 
-        TextField nicknameField = new TextField(nickname);
-        nicknameField.setPromptText("Enter your nickname");
+        TextField nicknameField =
+            new TextField(nickname);
+
+        nicknameField.setPromptText(
+            "Enter your nickname"
+        );
+
         nicknameField.setMaxWidth(380);
         nicknameField.setPrefHeight(45);
+
         nicknameField.setStyle(
             "-fx-background-color:#0F0B16;" +
             "-fx-background-radius:11;" +
@@ -515,26 +719,40 @@ public class Main extends Application {
             "-fx-padding:10;"
         );
 
-        Button save = primaryButton("SAVE PROFILE");
+        Button save = primaryButton(
+            "SAVE PROFILE"
+        );
 
         save.setOnAction(e -> {
-            String value = nicknameField.getText().trim();
+
+            String value =
+                nicknameField.getText().trim();
 
             if (!value.matches("[A-Za-z0-9_]{1,16}")) {
-                alert("Use 1-16 characters: letters, numbers or underscore.");
+                alert(
+                    "Use 1-16 characters: letters, numbers or underscore."
+                );
                 return;
             }
 
             nickname = value;
+
             prefs.put("nickname", nickname);
-            alert("Profile saved: " + nickname);
+
+            alert(
+                "Profile saved: " + nickname
+            );
+
+            showPage("ACCOUNTS");
         });
 
         panel.getChildren().addAll(
             smallLabel("PLAYER NICKNAME"),
             nicknameField,
             save,
-            description("Offline profile. Microsoft authentication is not implemented yet.")
+            description(
+                "Offline profile. Microsoft authentication is not implemented yet."
+            )
         );
 
         content.getChildren().add(panel);
@@ -546,6 +764,7 @@ public class Main extends Application {
         String section,
         String details
     ) {
+
         VBox panel = card();
 
         panel.getChildren().addAll(
@@ -560,10 +779,15 @@ public class Main extends Application {
     }
 
     private void alert(String message) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+
+        Alert alert = new Alert(
+            Alert.AlertType.INFORMATION
+        );
+
         alert.setTitle("EWWE VISUALS");
         alert.setHeaderText(null);
         alert.setContentText(message);
+
         alert.showAndWait();
     }
 
