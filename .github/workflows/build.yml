@@ -10,8 +10,7 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -37,7 +36,7 @@ jobs:
             --main-jar EWWE-Visuals-1.0.0.jar `
             --main-class com.ewwe.visuals.Main `
             --module-path "$env:JAVA_HOME\jmods;build/install/EWWE-Visuals/lib" `
-            --add-modules javafx.controls,javafx.fxml `
+            --add-modules javafx.controls,javafx.fxml,java.net.http `
             --win-console `
             --dest build/package
 
