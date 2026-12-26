@@ -14,14 +14,12 @@ import javafx.util.Duration;
 
 import com.google.gson.*;
 
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLParameters;
-
 import java.net.URI;
-import java.net.http.*;
-import java.security.NoSuchAlgorithmException;
-import java.time.temporal.ChronoUnit;
-import java.util.*;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.prefs.Preferences;
 
 public class Main extends Application {
@@ -32,39 +30,22 @@ public class Main extends Application {
     private static final String TEXT = "#F7F2FF";
     private static final String MUTED = "#A69AB8";
 
+    private static final String MANIFEST_URL =
+        "https://launchermeta.mojang.com/mc/game/version_manifest_v2.json";
+
     private final Preferences prefs =
         Preferences.userNodeForPackage(Main.class);
 
-    private final HttpClient http = createHttpClient();
+    private final HttpClient http = HttpClient.newBuilder()
+        .connectTimeout(java.time.Duration.ofSeconds(25))
+        .followRedirects(HttpClient.Redirect.NORMAL)
+        .version(HttpClient.Version.HTTP_1_1)
+        .build();
 
-    private BorderPane root;
     private VBox content;
-    private Label pageTitle;
-
     private String selectedVersion;
     private String nickname;
     private Button activeButton;
-
-    private static HttpClient createHttpClient() {
-        try {
-            SSLContext ssl = SSLContext.getInstance("TLSv1.2");
-            ssl.init(null, null, null);
-
-            SSLParameters params = new SSLParameters();
-            params.setProtocols(new String[]{"TLSv1.2"});
-
-            return HttpClient.newBuilder()
-                .sslContext(ssl)
-                .sslParameters(params)
-                .version(HttpClient.Version.HTTP_1_1)
-                .connectTimeout(java.time.Duration.ofSeconds(25))
-                .followRedirects(HttpClient.Redirect.NORMAL)
-                .build();
-
-        } catch (Exception e) {
-            throw new RuntimeException("Cannot initialize HTTPS", e);
-        }
-    }
 
     private static class VersionInfo {
         String id;
@@ -82,7 +63,7 @@ public class Main extends Application {
         nickname = prefs.get("nickname", "Player");
         selectedVersion = prefs.get("version", "1.21.4");
 
-        root = new BorderPane();
+        BorderPane root = new BorderPane();
         root.setStyle("-fx-background-color:" + BG + ";");
         root.setLeft(createSidebar());
 
@@ -92,11 +73,12 @@ public class Main extends Application {
         ScrollPane scroll = new ScrollPane(content);
         scroll.setFitToWidth(true);
         scroll.setStyle(
-            "-fx-background: transparent;" +
-            "-fx-background-color: transparent;"
+            "-fx-background:transparent;" +
+            "-fx-background-color:transparent;"
         );
 
         root.setCenter(scroll);
+
         showPage("HOME");
 
         Scene scene = new Scene(root, 1200, 760);
@@ -136,7 +118,6 @@ public class Main extends Application {
 
         VBox branding = new VBox(3, logo, subtitle);
         branding.setPadding(new Insets(0, 0, 30, 7));
-
         side.getChildren().add(branding);
 
         Label navigation = smallLabel("MAIN MENU");
@@ -153,8 +134,8 @@ public class Main extends Application {
         };
 
         for (String[] item : pages) {
-            Button button = new Button(item[0] + "     " + item[1]);
 
+            Button button = new Button(item[0] + "     " + item[1]);
             button.setMaxWidth(Double.MAX_VALUE);
             button.setAlignment(Pos.CENTER_LEFT);
             button.setPrefHeight(47);
@@ -219,7 +200,7 @@ public class Main extends Application {
         profile.getChildren().addAll(profileTitle, player, offline);
         side.getChildren().add(profile);
 
-        Label build = smallLabel("EWWE BUILD 1.3");
+        Label build = smallLabel("EWWE BUILD 1.4");
         build.setPadding(new Insets(12, 5, 0, 5));
         side.getChildren().add(build);
 
@@ -300,19 +281,19 @@ public class Main extends Application {
         );
 
         button.setOnMouseEntered(e -> {
-            ScaleTransition a =
+            ScaleTransition animation =
                 new ScaleTransition(Duration.millis(130), button);
-            a.setToX(1.04);
-            a.setToY(1.04);
-            a.play();
+            animation.setToX(1.04);
+            animation.setToY(1.04);
+            animation.play();
         });
 
         button.setOnMouseExited(e -> {
-            ScaleTransition a =
+            ScaleTransition animation =
                 new ScaleTransition(Duration.millis(130), button);
-            a.setToX(1);
-            a.setToY(1);
-            a.play();
+            animation.setToX(1);
+            animation.setToY(1);
+            animation.play();
         });
 
         return button;
@@ -325,12 +306,12 @@ public class Main extends Application {
         HBox header = new HBox();
         header.setAlignment(Pos.CENTER_LEFT);
 
-        pageTitle = title(page, 27);
+        Label pageTitle = title(page, 27);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Label badge = new Label("●  EWWE VISUALS 1.3");
+        Label badge = new Label("●  EWWE VISUALS 1.4");
         badge.setPadding(new Insets(9, 14, 9, 14));
         badge.setStyle(
             "-fx-background-color:#21172F;" +
@@ -380,8 +361,10 @@ public class Main extends Application {
         }
 
         content.setOpacity(0);
+
         FadeTransition fade =
             new FadeTransition(Duration.millis(250), content);
+
         fade.setFromValue(0);
         fade.setToValue(1);
         fade.play();
@@ -446,20 +429,24 @@ public class Main extends Application {
         stats.getChildren().addAll(
             statCard("PROFILE", nickname, "Local player"),
             statCard("VERSION", selectedVersion, "Selected version"),
-            statCard("CLIENT", "EWWE 1.3", "Development build")
+            statCard("CLIENT", "EWWE 1.4", "Development build")
         );
 
         VBox news = card();
         news.getChildren().addAll(
             title("WHAT'S NEW", 17),
-            description("Improved official version catalog connection."),
+            description("Updated official version catalog connection."),
             description("Automatic game installation and launching are the next development stages.")
         );
 
         content.getChildren().addAll(welcome, sub, hero, stats, news);
     }
 
-    private VBox statCard(String heading, String value, String note) {
+    private VBox statCard(
+        String heading,
+        String value,
+        String note
+    ) {
         VBox box = card();
         box.setPrefWidth(250);
         box.getChildren().addAll(
@@ -511,6 +498,7 @@ public class Main extends Application {
         save.setDisable(true);
 
         Runnable loadCatalog = () -> {
+
             refresh.setDisable(true);
             save.setDisable(true);
             status.setText("Downloading official version list...");
@@ -519,14 +507,16 @@ public class Main extends Application {
                 new Task<List<VersionInfo>>() {
 
                 @Override
-                protected List<VersionInfo> call() throws Exception {
+                protected List<VersionInfo> call()
+                    throws Exception {
 
                     HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(
-                            "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
-                        ))
+                        .uri(URI.create(MANIFEST_URL))
                         .timeout(java.time.Duration.ofSeconds(40))
-                        .header("User-Agent", "EWWE-Visuals-Launcher/1.3")
+                        .header(
+                            "User-Agent",
+                            "EWWE-Visuals-Launcher/1.4"
+                        )
                         .header("Accept", "application/json")
                         .GET()
                         .build();
@@ -538,7 +528,8 @@ public class Main extends Application {
 
                     if (response.statusCode() != 200) {
                         throw new Exception(
-                            "Mojang HTTP error: " + response.statusCode()
+                            "Mojang HTTP error: " +
+                            response.statusCode()
                         );
                     }
 
@@ -549,17 +540,29 @@ public class Main extends Application {
                     JsonArray array =
                         json.getAsJsonArray("versions");
 
-                    List<VersionInfo> result = new ArrayList<>();
+                    List<VersionInfo> result =
+                        new ArrayList<>();
 
                     for (JsonElement element : array) {
-                        JsonObject item = element.getAsJsonObject();
 
-                        String id = item.get("id").getAsString();
-                        String type = item.get("type").getAsString();
-                        String url = item.get("url").getAsString();
+                        JsonObject item =
+                            element.getAsJsonObject();
 
-                        if (type.equals("release") && inSupportedRange(id)) {
-                            result.add(new VersionInfo(id, url));
+                        String id =
+                            item.get("id").getAsString();
+
+                        String type =
+                            item.get("type").getAsString();
+
+                        String url =
+                            item.get("url").getAsString();
+
+                        if (type.equals("release")
+                            && inSupportedRange(id)) {
+
+                            result.add(
+                                new VersionInfo(id, url)
+                            );
                         }
                     }
 
@@ -568,6 +571,7 @@ public class Main extends Application {
             };
 
             task.setOnSucceeded(event -> {
+
                 List<VersionInfo> list = task.getValue();
 
                 selector.getItems().clear();
@@ -584,7 +588,7 @@ public class Main extends Application {
 
                 status.setText(
                     "Loaded " + list.size() +
-                    " official releases (1.10 – 26.1)."
+                    " official Minecraft releases."
                 );
 
                 refresh.setDisable(false);
@@ -592,6 +596,7 @@ public class Main extends Application {
             });
 
             task.setOnFailed(event -> {
+
                 Throwable error = task.getException();
 
                 String message = error == null
@@ -600,11 +605,16 @@ public class Main extends Application {
                       ": " + error.getMessage();
 
                 status.setText("Catalog error: " + message);
+
                 refresh.setDisable(false);
                 save.setDisable(true);
             });
 
-            Thread thread = new Thread(task, "EWWE-Catalog-Loader");
+            Thread thread = new Thread(
+                task,
+                "EWWE-Catalog-Loader"
+            );
+
             thread.setDaemon(true);
             thread.start();
         };
@@ -612,6 +622,7 @@ public class Main extends Application {
         refresh.setOnAction(e -> loadCatalog.run());
 
         save.setOnAction(e -> {
+
             if (selector.getValue() == null) {
                 alert("Select a Minecraft version first.");
                 return;
@@ -620,7 +631,11 @@ public class Main extends Application {
             selectedVersion = selector.getValue();
             prefs.put("version", selectedVersion);
 
-            alert("Selected version saved: " + selectedVersion);
+            alert(
+                "Selected version saved: " +
+                selectedVersion
+            );
+
             showPage("HOME");
         });
 
@@ -646,13 +661,18 @@ public class Main extends Application {
 
         panel.getChildren().addAll(
             title("PLAYER PROFILE", 22),
-            description("Your local Minecraft player profile.")
+            description(
+                "Your local Minecraft player profile."
+            )
         );
 
-        TextField nicknameField = new TextField(nickname);
+        TextField nicknameField =
+            new TextField(nickname);
+
         nicknameField.setPromptText("Enter your nickname");
         nicknameField.setMaxWidth(380);
         nicknameField.setPrefHeight(45);
+
         nicknameField.setStyle(
             "-fx-background-color:#0F0B16;" +
             "-fx-background-radius:11;" +
@@ -666,7 +686,9 @@ public class Main extends Application {
         Button save = primaryButton("SAVE PROFILE");
 
         save.setOnAction(e -> {
-            String value = nicknameField.getText().trim();
+
+            String value =
+                nicknameField.getText().trim();
 
             if (!value.matches("[A-Za-z0-9_]{1,16}")) {
                 alert(
@@ -701,6 +723,7 @@ public class Main extends Application {
         String details
     ) {
         VBox panel = card();
+
         panel.getChildren().addAll(
             title(heading, 22),
             description(subtitle),
@@ -708,11 +731,15 @@ public class Main extends Application {
             smallLabel(section),
             description(details)
         );
+
         content.getChildren().add(panel);
     }
 
     private void alert(String message) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        Alert alert = new Alert(
+            Alert.AlertType.INFORMATION
+        );
+
         alert.setTitle("EWWE VISUALS");
         alert.setHeaderText(null);
         alert.setContentText(message);
