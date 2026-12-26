@@ -1,4 +1,3 @@
-
 package com.ewwe.visuals;
 
 import javafx.animation.*;
@@ -7,91 +6,147 @@ import javafx.geometry.*;
 import javafx.scene.*;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
-import javafx.scene.paint.*;
+import javafx.scene.paint.Color;
 import javafx.scene.effect.DropShadow;
-import javafx.scene.shape.Rectangle;
+import javafx.scene.shape.Circle;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 
+import java.util.prefs.Preferences;
+
 public class Main extends Application {
 
-    private static final String BG = "#0B0911";
-    private static final String PANEL = "#171321";
-    private static final String PURPLE = "#914BFF";
-    private static final String TEXT = "#F5F0FF";
+    private static final String BG = "#09070F";
+    private static final String PANEL = "#15111F";
+    private static final String PURPLE = "#974DFF";
+    private static final String TEXT = "#F7F2FF";
+    private static final String MUTED = "#A69AB8";
+
+    private final Preferences prefs =
+        Preferences.userNodeForPackage(Main.class);
 
     private BorderPane root;
     private VBox content;
     private Label pageTitle;
-    private String selectedVersion = "1.21.4";
+    private String selectedVersion;
+    private String nickname;
+
+    private Button activeButton;
 
     @Override
     public void start(Stage stage) {
+
+        nickname = prefs.get("nickname", "Player");
+        selectedVersion = prefs.get("version", "1.21.4");
+
         root = new BorderPane();
-        root.setStyle("-fx-background-color: " + BG + ";");
+        root.setStyle("-fx-background-color:" + BG + ";");
 
-        VBox sidebar = createSidebar();
-        root.setLeft(sidebar);
+        root.setLeft(createSidebar());
 
-        content = new VBox(25);
-        content.setPadding(new Insets(38));
-        content.setStyle("-fx-background-color: " + BG + ";");
+        content = new VBox(22);
+        content.setPadding(new Insets(35, 42, 35, 42));
 
-        root.setCenter(content);
+        ScrollPane scroll = new ScrollPane(content);
+        scroll.setFitToWidth(true);
+        scroll.setStyle(
+            "-fx-background: transparent;" +
+            "-fx-background-color: transparent;"
+        );
+
+        root.setCenter(scroll);
 
         showPage("HOME");
 
-        Scene scene = new Scene(root, 1150, 720);
-        stage.setTitle("EWWE VISUALS");
+        Scene scene = new Scene(root, 1200, 760);
+
+        stage.setTitle("EWWE VISUALS LAUNCHER");
         stage.setMinWidth(950);
-        stage.setMinHeight(600);
+        stage.setMinHeight(620);
         stage.setScene(scene);
         stage.centerOnScreen();
         stage.show();
     }
 
     private VBox createSidebar() {
+
         VBox side = new VBox(12);
-        side.setPadding(new Insets(30, 18, 25, 18));
-        side.setPrefWidth(220);
-        side.setStyle("-fx-background-color: " + PANEL + ";");
+        side.setPadding(new Insets(30, 17, 25, 17));
+        side.setPrefWidth(225);
+        side.setStyle(
+            "-fx-background-color:#100D18;" +
+            "-fx-border-color:transparent #292033 transparent transparent;"
+        );
 
         Label logo = new Label("EWWE");
         logo.setStyle(
-            "-fx-text-fill: " + PURPLE +
-            "; -fx-font-size: 34px; -fx-font-weight: bold;"
+            "-fx-text-fill:" + PURPLE + ";" +
+            "-fx-font-size:37px;" +
+            "-fx-font-weight:900;"
         );
 
-        Label subtitle = new Label("VISUALS LAUNCHER");
+        Label subtitle = new Label("VISUALS  /  LAUNCHER");
         subtitle.setStyle(
-            "-fx-text-fill: #A49AB7; -fx-font-size: 10px;"
+            "-fx-text-fill:#82758F;" +
+            "-fx-font-size:9px;" +
+            "-fx-font-weight:bold;" +
+            "-fx-letter-spacing:2px;"
         );
 
-        side.getChildren().addAll(logo, subtitle);
-        side.getChildren().add(new Region());
-        VBox.setVgrow(side.getChildren().get(2), Priority.ALWAYS);
+        VBox branding = new VBox(3, logo, subtitle);
+        branding.setPadding(new Insets(0, 0, 30, 7));
 
-        String[] pages = {
-            "HOME", "VERSIONS", "ACCOUNTS",
-            "MODS", "VISUALS", "SETTINGS"
+        side.getChildren().add(branding);
+
+        Label navigation = smallLabel("MAIN MENU");
+        navigation.setPadding(new Insets(0, 8, 7, 8));
+        side.getChildren().add(navigation);
+
+        String[][] pages = {
+            {"⌂", "HOME"},
+            {"▣", "VERSIONS"},
+            {"♙", "ACCOUNTS"},
+            {"▤", "MODS"},
+            {"✦", "VISUALS"},
+            {"⚙", "SETTINGS"}
         };
 
-        for (String page : pages) {
-            Button button = new Button(page);
+        for (String[] item : pages) {
+            Button button = new Button(item[0] + "     " + item[1]);
+
             button.setMaxWidth(Double.MAX_VALUE);
             button.setAlignment(Pos.CENTER_LEFT);
-            button.setPadding(new Insets(14, 16, 14, 16));
-            button.setStyle(buttonStyle(false));
+            button.setPrefHeight(47);
+            button.setPadding(new Insets(0, 15, 0, 15));
+            button.setStyle(navStyle(false));
 
-            button.setOnMouseEntered(e ->
-                button.setStyle(buttonStyle(true))
-            );
+            button.setOnMouseEntered(e -> {
+                if (button != activeButton) {
+                    button.setStyle(navStyle(true));
+                }
+            });
 
-            button.setOnMouseExited(e ->
-                button.setStyle(buttonStyle(false))
-            );
+            button.setOnMouseExited(e -> {
+                if (button != activeButton) {
+                    button.setStyle(navStyle(false));
+                }
+            });
 
-            button.setOnAction(e -> showPage(page));
+            button.setOnAction(e -> {
+                if (activeButton != null) {
+                    activeButton.setStyle(navStyle(false));
+                }
+
+                activeButton = button;
+                button.setStyle(navStyle(true));
+                showPage(item[1]);
+            });
+
+            if (item[1].equals("HOME")) {
+                activeButton = button;
+                button.setStyle(navStyle(true));
+            }
+
             side.getChildren().add(button);
         }
 
@@ -99,45 +154,103 @@ public class Main extends Application {
         VBox.setVgrow(spacer, Priority.ALWAYS);
         side.getChildren().add(spacer);
 
-        Label build = new Label("EWWE BUILD 1.0.0");
-        build.setStyle("-fx-text-fill: #81758F; -fx-font-size: 10px;");
+        VBox profile = new VBox(5);
+        profile.setPadding(new Insets(15));
+        profile.setStyle(
+            "-fx-background-color:#1B1526;" +
+            "-fx-background-radius:15;" +
+            "-fx-border-color:#30213F;" +
+            "-fx-border-radius:15;"
+        );
+
+        Label profileTitle = new Label("LOCAL PROFILE");
+        profileTitle.setStyle(
+            "-fx-text-fill:#8E7C9E;" +
+            "-fx-font-size:9px;" +
+            "-fx-font-weight:bold;"
+        );
+
+        Label player = new Label("♙  " + nickname);
+        player.setStyle(
+            "-fx-text-fill:white;" +
+            "-fx-font-size:14px;" +
+            "-fx-font-weight:bold;"
+        );
+
+        Label offline = new Label("●  Offline profile");
+        offline.setStyle(
+            "-fx-text-fill:#B68AFF;" +
+            "-fx-font-size:10px;"
+        );
+
+        profile.getChildren().addAll(
+            profileTitle, player, offline
+        );
+
+        side.getChildren().add(profile);
+
+        Label build = smallLabel("EWWE BUILD 1.1");
+        build.setPadding(new Insets(12, 5, 0, 5));
         side.getChildren().add(build);
 
         return side;
     }
 
-    private String buttonStyle(boolean hover) {
-        return "-fx-background-color: " +
-            (hover ? "#302044" : "transparent") +
-            "; -fx-text-fill: " + TEXT +
-            "; -fx-font-size: 13px; -fx-font-weight: bold;" +
-            "; -fx-background-radius: 12px;" +
-            "; -fx-cursor: hand;";
+    private String navStyle(boolean active) {
+        return
+            "-fx-background-color:" +
+            (active ? "#382050" : "transparent") + ";" +
+            "-fx-background-radius:12;" +
+            "-fx-text-fill:" +
+            (active ? "#D7B8FF" : "#A99BB9") + ";" +
+            "-fx-font-size:12px;" +
+            "-fx-font-weight:bold;" +
+            "-fx-cursor:hand;";
+    }
+
+    private Label smallLabel(String text) {
+        Label label = new Label(text);
+        label.setStyle(
+            "-fx-text-fill:#786C87;" +
+            "-fx-font-size:10px;" +
+            "-fx-font-weight:bold;"
+        );
+        return label;
     }
 
     private Label title(String text, int size) {
         Label label = new Label(text);
         label.setStyle(
-            "-fx-text-fill: " + TEXT +
-            "; -fx-font-size: " + size +
-            "px; -fx-font-weight: bold;"
+            "-fx-text-fill:" + TEXT + ";" +
+            "-fx-font-size:" + size + "px;" +
+            "-fx-font-weight:900;"
+        );
+        return label;
+    }
+
+    private Label description(String text) {
+        Label label = new Label(text);
+        label.setWrapText(true);
+        label.setStyle(
+            "-fx-text-fill:" + MUTED + ";" +
+            "-fx-font-size:13px;"
         );
         return label;
     }
 
     private VBox card() {
         VBox box = new VBox(15);
-        box.setPadding(new Insets(25));
+        box.setPadding(new Insets(24));
         box.setStyle(
-            "-fx-background-color: " + PANEL +
-            "; -fx-background-radius: 20px;" +
-            "; -fx-border-color: #30243F;" +
-            "; -fx-border-radius: 20px;"
+            "-fx-background-color:linear-gradient(to bottom right,#1D1729,#14101C);" +
+            "-fx-background-radius:20;" +
+            "-fx-border-color:#30233E;" +
+            "-fx-border-radius:20;"
         );
 
         DropShadow shadow = new DropShadow();
-        shadow.setRadius(18);
-        shadow.setColor(Color.rgb(100, 50, 180, 0.12));
+        shadow.setRadius(22);
+        shadow.setColor(Color.rgb(120, 50, 220, 0.12));
         box.setEffect(shadow);
 
         return box;
@@ -145,42 +258,65 @@ public class Main extends Application {
 
     private Button primaryButton(String text) {
         Button button = new Button(text);
-        button.setPadding(new Insets(15, 35, 15, 35));
+        button.setPrefHeight(49);
+        button.setPadding(new Insets(0, 27, 0, 27));
         button.setStyle(
-            "-fx-background-color: linear-gradient(to right, #914BFF, #672BD1);" +
-            "-fx-text-fill: white;" +
-            "-fx-font-size: 15px;" +
-            "-fx-font-weight: bold;" +
-            "-fx-background-radius: 14px;" +
-            "-fx-cursor: hand;"
+            "-fx-background-color:linear-gradient(to right,#A45AFF,#7030D6);" +
+            "-fx-background-radius:13;" +
+            "-fx-text-fill:white;" +
+            "-fx-font-size:13px;" +
+            "-fx-font-weight:bold;" +
+            "-fx-cursor:hand;"
         );
 
         button.setOnMouseEntered(e -> {
-            ScaleTransition scale = new ScaleTransition(
-                Duration.millis(130), button
-            );
-            scale.setToX(1.04);
-            scale.setToY(1.04);
-            scale.play();
+            ScaleTransition animation =
+                new ScaleTransition(Duration.millis(130), button);
+            animation.setToX(1.04);
+            animation.setToY(1.04);
+            animation.play();
         });
 
         button.setOnMouseExited(e -> {
-            ScaleTransition scale = new ScaleTransition(
-                Duration.millis(130), button
-            );
-            scale.setToX(1);
-            scale.setToY(1);
-            scale.play();
+            ScaleTransition animation =
+                new ScaleTransition(Duration.millis(130), button);
+            animation.setToX(1);
+            animation.setToY(1);
+            animation.play();
         });
 
         return button;
     }
 
     private void showPage(String page) {
+
         content.getChildren().clear();
 
-        pageTitle = title(page, 28);
-        content.getChildren().add(pageTitle);
+        HBox header = new HBox();
+        header.setAlignment(Pos.CENTER_LEFT);
+
+        pageTitle = title(page, 27);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Label versionBadge = new Label(
+            "●  EWWE VISUALS 1.1"
+        );
+        versionBadge.setPadding(new Insets(9, 14, 9, 14));
+        versionBadge.setStyle(
+            "-fx-background-color:#21172F;" +
+            "-fx-background-radius:20;" +
+            "-fx-text-fill:#C9A6FF;" +
+            "-fx-font-size:10px;" +
+            "-fx-font-weight:bold;"
+        );
+
+        header.getChildren().addAll(
+            pageTitle, spacer, versionBadge
+        );
+
+        content.getChildren().add(header);
 
         switch (page) {
             case "HOME":
@@ -193,117 +329,239 @@ public class Main extends Application {
                 accounts();
                 break;
             case "MODS":
-                information("MOD MANAGER",
-                    "Fabric моды и управление установленными дополнениями.");
+                information(
+                    "MOD MANAGER",
+                    "Manage your Fabric modifications.",
+                    "MOD MANAGEMENT",
+                    "Mod installation and management are being developed."
+                );
                 break;
             case "VISUALS":
-                information("VISUAL MODULES",
-                    "HUD • Crosshair • Particles • Cosmetics • Zoom");
+                information(
+                    "VISUAL MODULES",
+                    "Customize your Minecraft experience.",
+                    "EWWE VISUALS",
+                    "HUD • Crosshair • Particles • Cosmetics • Zoom"
+                );
                 break;
             case "SETTINGS":
-                information("SETTINGS",
-                    "Java • RAM • JVM Arguments • Game Directory");
+                information(
+                    "SETTINGS",
+                    "Configure your launcher.",
+                    "LAUNCHER CONFIGURATION",
+                    "Java • RAM • JVM Arguments • Game Directory"
+                );
                 break;
         }
 
-        FadeTransition fade = new FadeTransition(
-            Duration.millis(250), content
-        );
+        content.setOpacity(0);
+
+        FadeTransition fade =
+            new FadeTransition(Duration.millis(250), content);
         fade.setFromValue(0);
         fade.setToValue(1);
         fade.play();
     }
 
     private void home() {
-        Label welcome = title("WELCOME TO EWWE", 35);
-        Label description = new Label(
+
+        Label welcome = title("WELCOME BACK, " +
+            nickname.toUpperCase(), 31);
+
+        Label sub = description(
             "Your Minecraft experience starts here."
         );
-        description.setStyle("-fx-text-fill: #A49AB7; -fx-font-size: 14px;");
 
-        VBox game = card();
-        game.getChildren().addAll(
-            title("MINECRAFT JAVA EDITION", 13),
-            title("Minecraft " + selectedVersion, 29),
-            new Label("Fabric profile • Local installation")
+        VBox hero = new VBox(18);
+        hero.setPadding(new Insets(32));
+        hero.setMinHeight(270);
+        hero.setStyle(
+            "-fx-background-color:linear-gradient(to bottom right,#382052,#1B142A,#100D18);" +
+            "-fx-background-radius:23;" +
+            "-fx-border-color:#62418A;" +
+            "-fx-border-radius:23;"
         );
 
-        Button play = primaryButton("PLAY");
+        Label tag = new Label("EWWE  /  GAME CLIENT");
+        tag.setStyle(
+            "-fx-text-fill:#C69BFF;" +
+            "-fx-font-size:10px;" +
+            "-fx-font-weight:bold;"
+        );
+
+        Label gameName = title("MINECRAFT", 38);
+        Label edition = description(
+            "JAVA EDITION  •  " + selectedVersion
+        );
+
+        HBox actions = new HBox(13);
+        actions.setAlignment(Pos.CENTER_LEFT);
+
+        Button play = primaryButton("▶   PLAY");
         play.setOnAction(e -> alert(
-            "Game launching is not connected yet."
+            "Minecraft launch is not connected yet."
         ));
 
-        game.getChildren().add(play);
+        Button versionsButton = new Button("SELECT VERSION");
+        versionsButton.setPrefHeight(49);
+        versionsButton.setPadding(new Insets(0, 22, 0, 22));
+        versionsButton.setStyle(
+            "-fx-background-color:#2B2238;" +
+            "-fx-background-radius:13;" +
+            "-fx-text-fill:#E4D7F4;" +
+            "-fx-font-weight:bold;" +
+            "-fx-cursor:hand;"
+        );
+        versionsButton.setOnAction(e -> showPage("VERSIONS"));
+
+        actions.getChildren().addAll(play, versionsButton);
+
+        hero.getChildren().addAll(
+            tag, gameName, edition, actions
+        );
+
+        HBox stats = new HBox(15);
+
+        stats.getChildren().addAll(
+            statCard("PROFILE", nickname, "Local player"),
+            statCard("VERSION", selectedVersion, "Selected version"),
+            statCard("CLIENT", "EWWE 1.1", "Development build")
+        );
 
         VBox news = card();
         news.getChildren().addAll(
-            title("LATEST NEWS", 18),
-            new Label("EWWE Visuals is under development.")
+            title("WHAT'S NEW", 17),
+            description("The EWWE Launcher interface is being upgraded."),
+            description("Version browser, game installation and module manager are in development.")
         );
 
         content.getChildren().addAll(
-            welcome, description, game, news
+            welcome, sub, hero, stats, news
         );
     }
 
+    private VBox statCard(
+        String heading, String value, String note
+    ) {
+        VBox box = card();
+        box.setPrefWidth(250);
+        box.getChildren().addAll(
+            smallLabel(heading),
+            title(value, 20),
+            description(note)
+        );
+        HBox.setHgrow(box, Priority.ALWAYS);
+        return box;
+    }
+
     private void versions() {
+
         VBox panel = card();
-        panel.getChildren().add(title("SELECT GAME VERSION", 20));
+
+        panel.getChildren().addAll(
+            title("GAME VERSIONS", 22),
+            description("Choose the Minecraft version for your profile.")
+        );
 
         ComboBox<String> selector = new ComboBox<>();
         selector.getItems().addAll(
-            "1.21.4", "1.21.3", "1.21.1",
-            "1.20.4", "1.20.1", "1.19.4", "1.18.2"
+            "1.10", "1.10.2", "1.11", "1.12",
+            "1.12.2", "1.13", "1.14.4",
+            "1.15.2", "1.16.5", "1.17.1",
+            "1.18.2", "1.19.4", "1.20.1",
+            "1.20.4", "1.21.1", "1.21.4"
         );
         selector.setValue(selectedVersion);
-        selector.setPrefWidth(300);
+        selector.setMaxWidth(350);
 
-        Button save = primaryButton("SAVE VERSION");
+        Button save = primaryButton("SAVE SELECTION");
+
         save.setOnAction(e -> {
             selectedVersion = selector.getValue();
-            alert("Selected version: " + selectedVersion);
+            prefs.put("version", selectedVersion);
+            alert("Selected version saved: " + selectedVersion);
         });
 
-        panel.getChildren().addAll(selector, save,
-            new Label("Automatic installation is not connected yet.")
+        panel.getChildren().addAll(
+            smallLabel("SELECT VERSION"),
+            selector,
+            save,
+            description("Full online version catalog and automatic installation are coming next.")
         );
 
         content.getChildren().add(panel);
     }
 
     private void accounts() {
+
         VBox panel = card();
-        panel.getChildren().add(title("PLAYER ACCOUNT", 20));
-
-        TextField nickname = new TextField("Player");
-        nickname.setPromptText("Minecraft nickname");
-        nickname.setMaxWidth(300);
-
-        Button save = primaryButton("SAVE NICKNAME");
-        save.setOnAction(e ->
-            alert("Nickname saved locally: " + nickname.getText())
-        );
 
         panel.getChildren().addAll(
-            nickname, save,
-            new Label("Microsoft authentication: coming next.")
+            title("PLAYER PROFILE", 22),
+            description("Your local Minecraft player profile.")
+        );
+
+        TextField nicknameField = new TextField(nickname);
+        nicknameField.setPromptText("Enter your nickname");
+        nicknameField.setMaxWidth(380);
+        nicknameField.setPrefHeight(45);
+        nicknameField.setStyle(
+            "-fx-background-color:#0F0B16;" +
+            "-fx-background-radius:11;" +
+            "-fx-border-color:#392A4C;" +
+            "-fx-border-radius:11;" +
+            "-fx-text-fill:white;" +
+            "-fx-prompt-text-fill:#786C87;" +
+            "-fx-padding:10;"
+        );
+
+        Button save = primaryButton("SAVE PROFILE");
+
+        save.setOnAction(e -> {
+            String value = nicknameField.getText().trim();
+
+            if (!value.matches("[A-Za-z0-9_]{1,16}")) {
+                alert("Use 1-16 characters: letters, numbers or underscore.");
+                return;
+            }
+
+            nickname = value;
+            prefs.put("nickname", nickname);
+            alert("Profile saved: " + nickname);
+        });
+
+        panel.getChildren().addAll(
+            smallLabel("PLAYER NICKNAME"),
+            nicknameField,
+            save,
+            description("Offline profile. Microsoft authentication is not implemented yet.")
         );
 
         content.getChildren().add(panel);
     }
 
-    private void information(String heading, String text) {
+    private void information(
+        String heading,
+        String subtitle,
+        String section,
+        String details
+    ) {
         VBox panel = card();
+
         panel.getChildren().addAll(
-            title(heading, 21),
-            new Label(text)
+            title(heading, 22),
+            description(subtitle),
+            new Region(),
+            smallLabel(section),
+            description(details)
         );
+
         content.getChildren().add(panel);
     }
 
     private void alert(String message) {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("EWWE Visuals");
+        alert.setTitle("EWWE VISUALS");
         alert.setHeaderText(null);
         alert.setContentText(message);
         alert.showAndWait();
