@@ -4,7 +4,7 @@
   "id": "ewwe_visuals",
   "version": "1.0.0",
   "name": "EWWE Visuals",
-  "description": "Custom EWWE Visuals Minecraft client",
+  "description": "EWWE Visuals Minecraft client",
   "authors": ["EWWE"],
   "environment": "client",
   "entrypoints": {
@@ -12,9 +12,6 @@
       "com.ewwe.visuals.core.EWWEVisuals"
     ]
   },
-  "mixins": [
-    "ewwe_visuals.mixins.json"
-  ],
   "depends": {
     "fabricloader": ">=0.16.14",
     "minecraft": "1.21.4",
